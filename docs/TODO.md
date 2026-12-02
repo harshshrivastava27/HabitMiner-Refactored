@@ -11,3 +11,13 @@ After a short night, send a suggestion that says how much to sleep, not just how
 - **Timing:** once in the morning after waking (or in the evening, before the usual late-use block), at a receptive moment, and not on days the user labelled as travel or unwell.
 - **Target:** the person's own usual sleep, but never below 7 h (the common adult recommendation).
 - **Follow-up:** if several short nights come in a row, link it to the late-night patterns (late weekday nights, long sessions after midnight) and offer the weeknight pause.
+
+## Sleep goal, bedtime reminder and bedtime mode
+
+Let the user set a sleep goal and protect it.
+
+- **Settings:** a sleep goal (for example 8 h) and a bedtime. The bedtime can be set by hand or worked out from the next alarm (07:00 alarm with an 8 h goal → asleep by 23:00).
+- **Reminder:** a notification 30 minutes before bedtime ("Wind down: bedtime at 23:00") and one at bedtime ("Time to sleep").
+- **Bedtime mode:** at bedtime, pause all the apps the user picked at once (instead of setting a night pause app by app), every night or weeknights only. Option for a stronger block that takes longer to get past than the normal 5-second pause.
+- **Sleep debt:** each night, goal minus actual sleep (from the sleep detector), added up over the last 7 days. Shown on the Sleep tab: *"You're 3 h 20 m behind your 8 h goal this week. Sleep about 30 min more each night to catch up: aim to be asleep by 22:30."*
+- **Links:** works with the sleep suggestion notification above, and with the late-weekday-nights pattern (offer bedtime mode when that pattern fires).
