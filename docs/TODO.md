@@ -21,3 +21,8 @@ Let the user set a sleep goal and protect it.
 - **Bedtime mode:** at bedtime, pause all the apps the user picked at once (instead of setting a night pause app by app), every night or weeknights only. Option for a stronger block that takes longer to get past than the normal 5-second pause.
 - **Sleep debt:** each night, goal minus actual sleep (from the sleep detector), added up over the last 7 days. Shown on the Sleep tab: *"You're 3 h 20 m behind your 8 h goal this week. Sleep about 30 min more each night to catch up: aim to be asleep by 22:30."*
 - **Links:** works with the sleep suggestion notification above, and with the late-weekday-nights pattern (offer bedtime mode when that pattern fires).
+
+## Bugs to fix
+
+- **Short-night insight shows an old number (found 5 Dec).** Today's insight is picked once a day and its text is saved (`InsightRepository.todaysInsight()`). It was picked early in the morning, when the night looked like 4 h 14 m; after going back to sleep the Sleep tab correctly showed 6 h 49 m, but the insight and its 2:48 pm notification still said "Short night: 4 h 14 m". Fix: don't pick a sleep insight until the night is settled (a couple of hours after getting up for good), and re-check an insight against the latest data before notifying; drop or replace it if it no longer holds.
+- **Wrong "Why this" text on sleep insights.** Sleep deviations reuse the screen-time explanation ("compared with your usual weekend days… up to this time of day"). Give sleep its own: "compared with your nights over the last 4 weeks".
