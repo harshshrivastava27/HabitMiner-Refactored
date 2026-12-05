@@ -755,6 +755,33 @@ class StepMathTest {
         assertEquals(30L, StepMath.delta(500, 530))
         assertEquals(12L, StepMath.delta(530, 12))
     }
+
+    @Test
+    fun `a counter that glitches to 0 and jumps back to its running total adds no steps`() {
+        // Seen on a Galaxy S20 FE: "212,171 steps today".
+        var st = StepMath.advance(null, day, 3_400_000)
+        st = StepMath.advance(st, day, 3_400_500)
+        assertEquals(500L, st.stepsToday)
+        st = StepMath.advance(st, day, 0) // glitch, looks like a reboot
+        assertEquals(500L, st.stepsToday)
+        st = StepMath.advance(st, day, 3_400_520) // back to the running total
+        assertEquals(500L, st.stepsToday)
+        st = StepMath.advance(st, day, 3_400_600)
+        assertEquals(580L, st.stepsToday)
+        // A drop to a large stale value doesn't add it either.
+        st = StepMath.advance(st, day, 3_000_000)
+        assertEquals(580L, st.stepsToday)
+        // Snapshot deltas ignore the same jumps.
+        assertEquals(0L, StepMath.delta(0, 3_400_520))
+        assertEquals(0L, StepMath.delta(3_400_600, 3_000_000))
+        assertEquals(80L, StepMath.delta(3_400_520, 3_400_600))
+    }
+
+    @Test
+    fun `a new day doesn't inherit an implausible jump`() {
+        val yesterday = StepMath.DayState(day.minusDays(1), base = 0, carried = 0, last = 5_000)
+        assertEquals(0L, StepMath.advance(yesterday, day, 3_400_000).stepsToday)
+    }
 }
 
 class MotionFusionTest {

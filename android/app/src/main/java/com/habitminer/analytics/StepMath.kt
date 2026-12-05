@@ -8,6 +8,14 @@ import java.time.LocalDate
  * reboot, which shows up as a value smaller than the previous one.
  */
 object StepMath {
+    /**
+     * Largest believable change between two counter reports. Reports arrive at least every
+     * minute or so while walking, so a bigger jump is the counter re-syncing (some phones,
+     * e.g. older Samsungs, briefly report 0 or a stale value and then jump back to their
+     * running total), not steps.
+     */
+    const val MAX_JUMP = 20_000L
+
     /** Steps between two counter readings; a smaller current value means a reboot reset. */
     fun delta(
         previous: Long?,
@@ -15,8 +23,9 @@ object StepMath {
     ): Long =
         when {
             previous == null || previous < 0 -> 0L
-            current >= previous -> current - previous
-            else -> current
+            current >= previous -> (current - previous).takeIf { it <= MAX_JUMP } ?: 0L
+            // A real reboot restarts the counter near 0; a big value after a drop is a glitch.
+            else -> current.takeIf { it <= MAX_JUMP } ?: 0L
         }
 
     /** Running state for today's count; persisted between app restarts. */
@@ -41,12 +50,18 @@ object StepMath {
         if (state.day != today) {
             // New day. If we saw the counter yesterday, steps since that reading count for
             // today; after a longer gap we can't tell when they happened, so start fresh.
-            val base = if (state.day == today.minusDays(1) && counter >= state.last) state.last else counter
-            return DayState(today, base = base, carried = 0L, last = counter)
+            val continues = state.day == today.minusDays(1) && counter >= state.last && counter - state.last <= MAX_JUMP
+            return DayState(today, base = if (continues) state.last else counter, carried = 0L, last = counter)
         }
         if (counter < state.last) {
-            // Reboot: keep what was counted so far and restart from the new counter.
-            return DayState(today, base = 0L, carried = state.stepsToday, last = counter)
+            // Reboot: keep what was counted so far and restart from the new counter. A real
+            // reboot restarts near 0; a drop to a large value is the counter glitching, so
+            // count from there without adding it.
+            return DayState(today, base = if (counter <= MAX_JUMP) 0L else counter, carried = state.stepsToday, last = counter)
+        }
+        if (counter - state.last > MAX_JUMP) {
+            // The counter jumped back up to its running total after a glitch: not steps.
+            return state.copy(base = state.base + (counter - state.last), last = counter)
         }
         return state.copy(last = counter)
     }
