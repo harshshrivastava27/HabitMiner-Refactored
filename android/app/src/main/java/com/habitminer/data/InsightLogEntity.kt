@@ -62,6 +62,14 @@ interface InsightLogDao {
         at: Long,
     )
 
+    @Query("UPDATE insight_log SET title = :title, body = :body, why = :why WHERE id = :id")
+    suspend fun updateText(
+        id: Long,
+        title: String,
+        body: String,
+        why: String,
+    )
+
     @Query("UPDATE insight_log SET feedback = :feedback, feedbackAt = :at WHERE `key` = :key")
     suspend fun setFeedback(
         key: String,
