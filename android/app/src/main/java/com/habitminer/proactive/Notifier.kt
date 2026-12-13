@@ -87,7 +87,7 @@ object Notifier {
                     description = "Late-night and long-stretch nudges, and the app-time reminders you set in Goals"
                 },
                 NotificationChannel(CHANNEL_UPDATES, "App updates", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "When a new version of HabitMiner Extended is out"
+                    description = "When a new version of HabitMiner is out"
                 },
             ),
         )
@@ -280,7 +280,7 @@ object Notifier {
     ) {
         val builder =
             base(context, CHANNEL_UPDATES, "A HabitMiner update")
-                .setContentTitle("HabitMiner Extended $versionName is ready")
+                .setContentTitle("HabitMiner $versionName is ready")
                 .setContentText("Open the app to see what's new and install it.")
                 .setContentIntent(openApp(context, 19, null))
         post(context, ID_UPDATE, builder)

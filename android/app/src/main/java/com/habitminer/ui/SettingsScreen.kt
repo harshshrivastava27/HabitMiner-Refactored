@@ -230,7 +230,7 @@ fun SettingsScreen(
                 icon = Icons.Rounded.SystemUpdate,
                 iconColor = com.habitminer.ui.theme.LocalDataColors.current.freeHue.start,
                 info =
-                    "Once a day HabitMiner Extended asks GitHub whether a new version is out. That is the only time it uses the network, " +
+                    "Once a day HabitMiner asks GitHub whether a new version is out. That is the only time it uses the network, " +
                         "and it sends nothing about you. Updates are checked against a checksum and the app's signing key before you're asked to install.",
             )
             RowGroup {
@@ -344,7 +344,7 @@ fun SettingsScreen(
             SectionHeader("About", icon = Icons.Rounded.Info, iconColor = com.habitminer.ui.theme.LocalDataColors.current.sleepHue.start)
             val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
             RowGroup {
-                row { ListRow("HabitMiner Extended", supporting = "Version $version") }
+                row { ListRow("HabitMiner", supporting = "Version $version") }
                 row {
                     ListRow(
                         "Privacy",
