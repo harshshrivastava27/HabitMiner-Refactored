@@ -66,11 +66,13 @@ internal fun SleepGoalCard(
             val debt = SleepGoal.debt(nightsByDay, s.goalMin, today)
             val alarm = nextAlarm?.takeIf { it > now && it - now <= 24 * 60 * 60_000L }
             val bedtime = SleepGoal.tonightsBedtime(s, alarm, now, zone)
-            Text(SleepGoal.debtText(debt, s.goalMin, bedtime?.takeIf { it > now }, zone), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            // After a short night, the same tip the morning notification gives; it already says when to be in bed.
+            // After a short night, the same tip the morning notification gives; it already says when to be in bed,
+            // so the debt line then leaves out its own "asleep by" time (two different times would confuse).
             val last = nights.lastOrNull()?.takeIf { it.wakeDate == today }
             val usual = SleepPrompts.usualSleepMs(nights.filter { it.wakeDate < today }.takeLast(28).map { it.durationMs })
             val tip = last?.let { SleepGoal.shortNightSuggestion(it.durationMs, usual, s, alarm, zone) }
+            val debtBedtime = bedtime?.takeIf { it > now && tip == null }
+            Text(SleepGoal.debtText(debt, s.goalMin, debtBedtime, zone), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             if (tip != null) {
                 Text(tip, style = MaterialTheme.typography.bodyMedium, color = hue)
