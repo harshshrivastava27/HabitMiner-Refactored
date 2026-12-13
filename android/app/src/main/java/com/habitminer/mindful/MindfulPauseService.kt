@@ -32,10 +32,12 @@ class MindfulPauseService : AccessibilityService() {
         foreground = pkg
         if (pkg == previous) return
         val goals = goalsStore.goals.value
-        if (!MindfulPause.enabled(this) || pkg !in goals.useLess) return
-        // Bedtime mode pauses every use-less app from bedtime to 05:00. Otherwise an app with a
-        // night window is paused only inside it: from its start minute until 05:00.
-        if (!bedtimeModeNow()) {
+        if (pkg !in goals.useLess) return
+        // Bedtime mode pauses every use-less app from bedtime to 05:00, even with the pause
+        // switched off. Otherwise an app with a night window is paused only inside it.
+        val bedtime = bedtimeModeNow()
+        if (!bedtime && !MindfulPause.enabled(this)) return
+        if (!bedtime) {
             goals.pauseFrom[pkg]?.let { from ->
                 val now = java.time.LocalDateTime.now()
                 if (!com.habitminer.analytics.NightWindow.contains(now.hour * 60 + now.minute, from, now.dayOfWeek, pkg in goals.weeknightsOnly)) return

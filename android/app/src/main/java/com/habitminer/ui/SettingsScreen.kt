@@ -614,7 +614,7 @@ fun SleepGoalSection(
                     if (pauseOn) {
                         "Your Use less apps get the mindful pause from bedtime until 05:00"
                     } else {
-                        "Needs the mindful pause: turn it on above"
+                        "Needs the mindful pause service: turn it on in Mindful pause above"
                     },
                     prefs.bedtimeMode,
                     onChange = { v -> onChange { it.copy(bedtimeMode = v) } },
