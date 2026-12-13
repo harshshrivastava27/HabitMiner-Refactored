@@ -38,6 +38,15 @@ object SleepGoal {
     /** An alarm this far ahead (or less) is the one tonight's bedtime is worked out from. */
     private const val ALARM_HORIZON_MS = TimeUtil.DAY
 
+    /** A wake-up alarm rings between 03:00 and 12:59. An evening alarm (a reminder) is not one. */
+    private val WAKE_ALARM_HOURS = 3..12
+
+    /** True when [alarmMs] looks like a wake-up alarm: it rings in the morning ([WAKE_ALARM_HOURS]). */
+    fun isWakeAlarm(
+        alarmMs: Long,
+        zone: ZoneId,
+    ): Boolean = java.time.Instant.ofEpochMilli(alarmMs).atZone(zone).hour in WAKE_ALARM_HOURS
+
     /** Suggested sleep target is never below this. */
     private const val MIN_TARGET_MS = 7 * TimeUtil.HOUR
 
@@ -77,8 +86,10 @@ object SleepGoal {
      *   returned, except that a bedtime which passed less than 3 hours ago is still "tonight" and is
      *   returned instead. A clock time after midnight (e.g. 00:30) asked about in the evening means
      *   the coming night's occurrence.
-     * - Otherwise, if [nextAlarmMs] is within the next 24 hours, the bedtime is [inBedBy] that alarm
-     *   with the goal from [s]. The result is not clamped, so it can be earlier than now.
+     * - Otherwise, if [nextAlarmMs] is within the next 24 hours and is a morning alarm
+     *   ([isWakeAlarm]), the bedtime is [inBedBy] that alarm with the goal from [s]. An evening
+     *   alarm is ignored: a 22:30 reminder alarm must not make 14:15 "bedtime". The result is not
+     *   clamped, so it can be earlier than now.
      * - Otherwise null.
      */
     fun tonightsBedtime(
@@ -99,7 +110,7 @@ object SleepGoal {
             if (justPassed != null && now - justPassed < STILL_TONIGHT_MS) return justPassed
             return if (todays > now) todays else atDate(today.plusDays(1))
         }
-        if (nextAlarmMs != null && nextAlarmMs > now && nextAlarmMs - now <= ALARM_HORIZON_MS) {
+        if (nextAlarmMs != null && nextAlarmMs > now && nextAlarmMs - now <= ALARM_HORIZON_MS && isWakeAlarm(nextAlarmMs, zone)) {
             return inBedBy(nextAlarmMs, s.goalMin)
         }
         return null
@@ -166,7 +177,7 @@ object SleepGoal {
             }
         val aim = "Aim for at least ${Format.duration(target)} tonight"
         val alarmPart =
-            nextAlarmMs?.let { alarm ->
+            nextAlarmMs?.takeIf { isWakeAlarm(it, zone) }?.let { alarm ->
                 val inBed = alarm - target - FALL_ASLEEP_MIN * TimeUtil.MINUTE
                 ": be in bed by ${Format.clock(inBed, zone)} for your ${Format.clock(alarm, zone)} alarm."
             } ?: "."

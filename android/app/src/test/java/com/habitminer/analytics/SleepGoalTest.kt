@@ -1,7 +1,9 @@
 package com.habitminer.analytics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -214,5 +216,24 @@ class SleepGoalTest {
     fun debtTextWithNoNights() {
         assertEquals("Not enough nights yet to compare with your 8h goal.",
             SleepGoal.debtText(SleepGoal.Debt(0, 0, 0, 0), 480, null, zone))
+    }
+
+    @Test
+    fun anEveningAlarmIsNotAWakeUpAlarm() {
+        // 13 Dec, 13:45: the next alarm is a 22:30 reminder. It must not make 14:15 "bedtime".
+        val now = ist(2026, 12, 13, 13, 45)
+        assertNull(SleepGoal.tonightsBedtime(SleepGoal.Settings(), ist(2026, 12, 13, 22, 30), now, zone))
+        assertFalse(SleepGoal.isWakeAlarm(ist(2026, 12, 13, 22, 30), zone))
+        assertFalse(SleepGoal.isWakeAlarm(ist(2026, 12, 14, 2, 59), zone))
+        assertTrue(SleepGoal.isWakeAlarm(ist(2026, 12, 14, 3, 0), zone))
+        assertTrue(SleepGoal.isWakeAlarm(ist(2026, 12, 14, 12, 59), zone))
+        assertFalse(SleepGoal.isWakeAlarm(ist(2026, 12, 14, 13, 0), zone))
+        // A morning alarm still works.
+        assertEquals(ist(2026, 12, 13, 22, 45), SleepGoal.tonightsBedtime(SleepGoal.Settings(), ist(2026, 12, 14, 7, 0), now, zone))
+        // And the short-night tip leaves an evening alarm out.
+        assertEquals(
+            "You slept 5h 10m. Aim for at least 7h tonight.",
+            SleepGoal.shortNightSuggestion(5 * 60 * min + 10 * min, null, null, ist(2026, 12, 13, 22, 30), zone),
+        )
     }
 }

@@ -16,8 +16,8 @@ android {
         applicationId "com.habitminer.extended"
         minSdk 26           // Android 8.0 — required for WorkManager background execution guarantees
         targetSdk 35
-        versionCode((project.findProperty("vcode") ?: "271").toString().toInteger())
-        versionName((project.findProperty("vname") ?: "2.7.1").toString())
+        versionCode((project.findProperty("vcode") ?: "272").toString().toInteger())
+        versionName((project.findProperty("vname") ?: "2.7.2").toString())
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

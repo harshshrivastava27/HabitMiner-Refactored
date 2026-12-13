@@ -79,7 +79,7 @@ internal fun SleepGoalCard(
             } else {
                 Text(
                     when {
-                        bedtime == null -> "Set an alarm, or pick a bedtime under Change, to see when to be in bed tonight."
+                        bedtime == null -> "Set a morning alarm, or pick a bedtime under Change, to see when to be in bed tonight."
                         s.manualBedtimeMin == null && alarm != null -> "Tonight: in bed by ${Format.clock(bedtime, zone)} for your ${Format.clock(alarm, zone)} alarm."
                         else -> "Tonight: in bed by ${Format.clock(bedtime, zone)}."
                     },
