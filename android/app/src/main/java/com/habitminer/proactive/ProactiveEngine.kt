@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.PowerManager
 import android.util.Log
 import com.habitminer.analytics.AppCategory
+import com.habitminer.analytics.Candidate
 import com.habitminer.analytics.DeviationReport
 import com.habitminer.analytics.DeviationSummary
 import com.habitminer.analytics.DigestBuilder
@@ -20,6 +21,11 @@ import com.habitminer.analytics.PromptPolicy
 import com.habitminer.analytics.Receptivity
 import com.habitminer.analytics.ReminderPolicy
 import com.habitminer.analytics.SleepDetector
+import com.habitminer.analytics.SleepGoal
+import com.habitminer.analytics.SleepPrompts
+import com.habitminer.analytics.SuggestionInputs
+import com.habitminer.analytics.SuggestionLearner
+import com.habitminer.analytics.Suggestions
 import com.habitminer.analytics.TimeUtil
 import com.habitminer.analytics.TimedEvent
 import com.habitminer.analytics.UsageSession
@@ -31,6 +37,8 @@ import com.habitminer.data.UserLabelEntity
 import com.habitminer.domain.AppIdentityResolver
 import com.habitminer.engine.AnalyticsMappers
 import com.habitminer.goals.GoalsStore
+import com.habitminer.goals.SleepGoalPrefs
+import com.habitminer.goals.SleepGoalStore
 import com.habitminer.repository.ContextRepository
 import com.habitminer.repository.FeedbackRepository
 import com.habitminer.repository.InsightRepository
@@ -66,6 +74,8 @@ class ProactiveEngine
         private val calendarBusy: com.habitminer.sources.CalendarBusy,
         private val readingRunner: com.habitminer.collection.ReadingRunner,
         private val recordingControl: com.habitminer.collection.RecordingControl,
+        private val sleepGoalStore: SleepGoalStore,
+        private val suggestionStore: SuggestionStore,
     ) {
         private val mutex = Mutex()
 
@@ -90,6 +100,7 @@ class ProactiveEngine
             val zone = ZoneId.systemDefault()
             // Paused, or on a break: nothing at all.
             if (recordingControl.isPausedNow(now) || recordingControl.onBreak(TimeUtil.dateOf(now, zone))) return
+            suggestionStore.expireIfIgnored(now)
             val sent = feedbackRepository.sentPrompts()
             val screenOn = (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive
             val settings = insightRepository.settings.value
@@ -107,6 +118,35 @@ class ProactiveEngine
 
             // 0. Reminders you asked for: they only fire while you're in the app concerned.
             if (screenOn && goalReminder(recent, sent, now, zone)) return
+
+            // The sleep goal's bedtime for tonight, worked out once for the steps below.
+            val sleep = sleepGoalStore.state.value
+            val tonightBed = SleepGoal.tonightsBedtime(sleep.settings, sleepGoalStore.nextAlarm(context), now, zone)
+
+            // 0b. The bedtime reminder you asked for, or one you postponed from a suggestion. Quiet
+            // hours don't stop it, like late-night nudges.
+            if (screenOn) {
+                val due =
+                    SleepPrompts.bedtimeReminderDue(
+                        sleep.on, sleep.bedtimeReminder, sleep.settings.reminderLeadMin, sleep.settings.weeknightsOnly,
+                        tonightBed, now, zone, sent,
+                    )
+                if (due && tonightBed != null) {
+                    Notifier.postBedtimeReminder(context, tonightBed, sleep.settings.goalMin, sleep.bedtimeMode, zone)
+                    feedbackRepository.recordPromptSent(PromptKind.BEDTIME, now)
+                    return
+                }
+                val postponed = suggestionStore.remindAt()
+                if (postponed != null && now >= postponed) {
+                    // Only while it's still about right: a reminder more than 2 hours late is dropped.
+                    suggestionStore.setRemindAt(null)
+                    if (now - postponed < 2 * TimeUtil.HOUR) {
+                        Notifier.postBedtimeReminder(context, postponed, sleep.settings.goalMin, sleep.bedtimeMode, zone)
+                        feedbackRepository.recordPromptSent(PromptKind.BEDTIME, now)
+                        return
+                    }
+                }
+            }
 
             val moment = moment(now, zone, screenOn, afterUnlock, quiet, recent)
             val questionsOn = prefs.getBoolean(PrefsKeys.CHECKINS_ENABLED, true)
@@ -126,6 +166,22 @@ class ProactiveEngine
                     Notifier.postNapQuestion(context, nap!!, zone)
                     feedbackRepository.recordPromptSent(PromptKind.NAP, now)
                     return
+                }
+                // 1b. The morning after a short night: one tip, before 13:00.
+                val today = TimeUtil.dateOf(now, zone)
+                val lastNight = analysis.sleepNights.lastOrNull { it.wakeDate == today }
+                if (lastNight != null) {
+                    val usual =
+                        SleepPrompts.usualSleepMs(
+                            analysis.sleepNights.filter { it.wakeDate < today }.sortedBy { it.wakeDate }.takeLast(28).map { it.durationMs },
+                        )
+                    val alarm = sleepGoalStore.nextAlarm(context)?.takeIf { it - now in 0..TimeUtil.DAY }
+                    val text = SleepGoal.shortNightSuggestion(lastNight.durationMs, usual, sleep.settings.takeIf { sleep.on }, alarm, zone)
+                    if (text != null && SleepPrompts.shortNightTipDue(sleep.shortNightTip, lastNight.wakeTime, now, zone, sent)) {
+                        Notifier.postShortNightTip(context, text)
+                        feedbackRepository.recordPromptSent(PromptKind.SLEEP_TIP, now)
+                        return
+                    }
                 }
                 // 2. "Your routine has changed — what's going on?"
                 val shift = analysis.deviations.shift
@@ -148,6 +204,25 @@ class ProactiveEngine
                     analysisRepository.invalidate()
                     feedbackRepository.recordPromptSent(PromptKind.INSIGHT, now)
                     return
+                }
+                // 3b. A suggestion from your patterns and goals: at most one a day, chosen by what you accepted before.
+                if (canAsk && SleepPrompts.canSendSuggestion(suggestionStore.enabled(), screenOn, now, zone, sent)) {
+                    val possible = Suggestions.possible(suggestionInputs(now, zone, analysis, sleep, tonightBed, recent))
+                    val choice =
+                        SuggestionLearner.choose(
+                            suggestionStore.state(),
+                            possible.map { Candidate(it.kind, it.relevance) },
+                            now,
+                            zone,
+                            java.util.Random(),
+                        )
+                    val s = choice?.let { c -> possible.firstOrNull { it.kind == c.kind } }
+                    if (s != null) {
+                        Notifier.postSuggestion(context, s)
+                        suggestionStore.sent(s.kind, SuggestionLearner.bucket(now, zone), now, s.packageName)
+                        feedbackRepository.recordPromptSent(PromptKind.SUGGESTION, now)
+                        return
+                    }
                 }
                 // 4. Evening summary of today's notable differences, with an unsent insight folded in.
                 val notable = todaysNotable(analysis.deviations, now, zone)
@@ -205,6 +280,44 @@ class ProactiveEngine
                 Notifier.postDigest(context, buildDigest(now, zone))
                 feedbackRepository.recordPromptSent(PromptKind.DIGEST, now)
             }
+        }
+
+        /** What the smart suggestions can be based on right now (see [Suggestions]). */
+        private fun suggestionInputs(
+            now: Long,
+            zone: ZoneId,
+            analysis: com.habitminer.engine.InsightsBundle,
+            sleep: SleepGoalPrefs,
+            tonightBed: Long?,
+            recent: List<UsageSession>,
+        ): SuggestionInputs {
+            val goals = goalsStore.goals.value
+            val foreground = usageIngestor.foreground
+            val current =
+                foreground?.let { pkg ->
+                    recent.filter { it.packageName == pkg }.maxByOrNull { it.end }?.let { pkg to it.appName }
+                }
+            val currentMin =
+                current?.let { (pkg, _) ->
+                    ReminderPolicy.stretchStart(recent, pkg, now)?.let { ((now - it) / TimeUtil.MINUTE).toInt() }
+                } ?: 0
+            val today = TimeUtil.dateOf(now, zone)
+            return SuggestionInputs(
+                now = now,
+                zone = zone,
+                patterns = analysis.patterns.filter { !it.good },
+                pausedPackages = goals.pauseFrom.keys,
+                useLess = goals.useLess.toSet(),
+                pauseWorks = com.habitminer.mindful.MindfulPause.enabled(context) && com.habitminer.mindful.MindfulPause.serviceOn(context),
+                currentApp = current,
+                currentSessionMin = currentMin,
+                sleepGoalOn = sleep.on,
+                bedtimeReminderOn = sleep.bedtimeReminder,
+                shortNightsThisWeek = analysis.sleepDays.count { it.nightMs > 0 && it.nightMs < 6 * TimeUtil.HOUR },
+                debt = if (sleep.on) SleepGoal.debt(analysis.sleepDays.map { it.date to it.nightMs }, sleep.settings.goalMin, today) else null,
+                goalMin = sleep.settings.goalMin,
+                tonightBedtimeMs = tonightBed,
+            )
         }
 
         /** What's going on right now, for [Receptivity]. */

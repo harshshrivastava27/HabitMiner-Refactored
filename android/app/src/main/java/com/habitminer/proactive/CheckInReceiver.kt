@@ -29,6 +29,9 @@ class CheckInReceiver : BroadcastReceiver() {
     @Inject
     lateinit var analysisRepository: com.habitminer.engine.AnalysisRepository
 
+    @Inject
+    lateinit var suggestionStore: SuggestionStore
+
     override fun onReceive(
         context: Context,
         intent: Intent,
@@ -78,6 +81,10 @@ class CheckInReceiver : BroadcastReceiver() {
                         intent.getStringArrayExtra(EXTRA_KEYS)?.forEach { feedbackRepository.saveDeviationFeedback(it, value, json) }
                         Notifier.cancel(context, Notifier.ID_DEVIATIONS)
                     }
+                    ACTION_SUGGESTION -> {
+                        if (value == "dismiss") suggestionStore.answer(com.habitminer.analytics.Answer.DISMISSED, System.currentTimeMillis())
+                        Notifier.cancel(context, Notifier.ID_SUGGESTION)
+                    }
                 }
             } finally {
                 pending.finish()
@@ -92,6 +99,7 @@ class CheckInReceiver : BroadcastReceiver() {
         const val ACTION_DEVIATION = "com.habitminer.action.DEVIATION_ANSWER"
         const val ACTION_INSIGHT = "com.habitminer.action.INSIGHT_FEEDBACK"
         const val ACTION_GOAL_SNOOZE = "com.habitminer.action.GOAL_SNOOZE"
+        const val ACTION_SUGGESTION = "com.habitminer.action.SUGGESTION"
         const val EXTRA_VALUE = "value"
         const val EXTRA_KEY = "key"
         const val EXTRA_KEYS = "keys"

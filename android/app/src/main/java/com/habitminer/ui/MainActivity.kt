@@ -49,6 +49,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.habitminer.analytics.Answer
+import com.habitminer.analytics.SuggestionKind
 import com.habitminer.engine.HabitViewModel
 import com.habitminer.goals.GoalsStore
 import com.habitminer.goals.SleepGoalStore
@@ -71,6 +73,9 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 private const val OPEN_IMPORT = "import"
+
+/** Opens HabitMiner's own Settings (where the bedtime reminder is switched on). */
+private const val OPEN_APP_SETTINGS = "app_settings"
 
 /** The five tabs. Settings sits behind the gear on Today. */
 private enum class Tab(
@@ -194,6 +199,7 @@ class MainActivity : ComponentActivity() {
                 com.habitminer.proactive.Notifier.OPEN_STORY -> nav.navigate(ROUTE_STORY) { launchSingleTop = true }
                 // The import's progress and result show on Today.
                 OPEN_IMPORT -> nav.goTab(Tab.TODAY.route)
+                OPEN_APP_SETTINGS -> nav.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
                 else -> if (open?.startsWith("app:") == true) nav.openApp(open!!.removePrefix("app:"))
             }
             if (open != null) pendingOpen.value = null
@@ -453,6 +459,12 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // "Do it" on a smart suggestion: record that it was accepted, then do what it asks.
+        if (intent != null && intent.hasExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_DO)) {
+            handleSuggestion(intent)
+            intent.removeExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_DO)
+            return
+        }
         val open = intent?.getStringExtra(com.habitminer.proactive.Notifier.EXTRA_OPEN) ?: return
         intent.getStringExtra(com.habitminer.proactive.Notifier.EXTRA_INSIGHT_KEY)?.let { viewModel.insightOpened(it) }
         if (open == com.habitminer.proactive.Notifier.OPEN_CHECKIN) {
@@ -461,6 +473,53 @@ class MainActivity : ComponentActivity() {
         }
         pendingOpen.value = open
         intent.removeExtra(com.habitminer.proactive.Notifier.EXTRA_OPEN)
+    }
+
+    /** Does what the "Do it" button of a suggestion asks for, after recording that it was accepted. */
+    private fun handleSuggestion(intent: Intent) {
+        val now = System.currentTimeMillis()
+        suggestionStore.answer(Answer.ACCEPTED, now)
+        com.habitminer.proactive.Notifier.cancel(this, com.habitminer.proactive.Notifier.ID_SUGGESTION)
+        val kind =
+            intent.getStringExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_DO)
+                ?.let { runCatching { SuggestionKind.valueOf(it) }.getOrNull() }
+        val pkg = intent.getStringExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_PKG)
+        when (kind) {
+            SuggestionKind.NIGHT_PAUSE ->
+                if (pkg != null) {
+                    val fromMin = intent.getIntExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_FROM, 23 * 60)
+                    val weeknights = intent.getBooleanExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_WEEKNIGHTS, false)
+                    // The same change the "Pause after" guard button makes.
+                    goalsStore.update { g ->
+                        g.copy(
+                            useLess = (g.useLess - pkg) + pkg,
+                            useMore = g.useMore - pkg,
+                            pauseFrom = g.pauseFrom + (pkg to fromMin),
+                            weeknightsOnly = if (weeknights) g.weeknightsOnly + pkg else g.weeknightsOnly - pkg,
+                        )
+                    }
+                    if (!com.habitminer.mindful.MindfulPause.enabled(this)) com.habitminer.mindful.MindfulPause.setEnabled(this, true)
+                    if (!com.habitminer.mindful.MindfulPause.serviceOn(this)) {
+                        runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                    }
+                }
+            SuggestionKind.NOTIFICATION_SETTINGS ->
+                if (pkg != null) {
+                    runCatching {
+                        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, pkg))
+                    }
+                }
+            SuggestionKind.TAKE_A_BREAK -> com.habitminer.mindful.MindfulPause.startFocus(this, 15)
+            SuggestionKind.BEDTIME_REMINDER -> {
+                sleepGoalStore.update { it.copy(on = true, bedtimeReminder = true) }
+                pendingOpen.value = OPEN_APP_SETTINGS
+            }
+            SuggestionKind.SLEEP_EARLIER ->
+                intent.getLongExtra(com.habitminer.proactive.Notifier.EXTRA_SUGGESTION_AT, -1L).takeIf { it > 0 }?.let {
+                    suggestionStore.setRemindAt(it)
+                }
+            else -> Unit
+        }
     }
 
     companion object {

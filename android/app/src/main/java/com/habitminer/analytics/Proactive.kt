@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.temporal.IsoFields
 
 /** What kind of prompt went out; stored so the daily budget can be enforced. */
-enum class PromptKind { CHECK_IN, NUDGE, DIGEST, NAP, PERIOD, DEVIATIONS, INSIGHT, REMINDER, MOOD }
+enum class PromptKind { CHECK_IN, NUDGE, DIGEST, NAP, PERIOD, DEVIATIONS, INSIGHT, REMINDER, MOOD, BEDTIME, SLEEP_TIP, SUGGESTION }
 
 data class SentPrompt(
     val kind: PromptKind,
@@ -34,6 +34,7 @@ data class Nudge(
  *   against the daily limit, like "Were you asleep?".
  * - The evening summary goes out once, between 21:00 and 23:00, on days with something notable.
  * The other prompts (check-ins, nudges, the evening summary, insights) share the daily limit.
+ * Bedtime reminders are ones you asked for (like the mood check), so they don't count towards it.
  */
 object PromptPolicy {
     const val MAX_PROMPTS_PER_DAY = 3
@@ -43,13 +44,14 @@ object PromptPolicy {
     private const val MIN_GAP_MS = 2 * TimeUtil.HOUR
     private val checkInWindows = listOf(9 until 13, 13 until 17, 17 until 22)
 
+    /** Prompts sent today that count against the daily limit: not the digest, nor a bedtime reminder you asked for. */
     fun promptsToday(
         sent: List<SentPrompt>,
         now: Long,
         zone: ZoneId,
     ): List<SentPrompt> {
         val start = TimeUtil.startOfDay(now, zone)
-        return sent.filter { it.time >= start && it.kind != PromptKind.DIGEST }
+        return sent.filter { it.time >= start && it.kind != PromptKind.DIGEST && it.kind != PromptKind.BEDTIME }
     }
 
     fun canSendCheckIn(
