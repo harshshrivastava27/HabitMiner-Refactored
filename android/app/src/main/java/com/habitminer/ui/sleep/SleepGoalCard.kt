@@ -67,27 +67,26 @@ internal fun SleepGoalCard(
             val alarm = nextAlarm?.takeIf { it > now && it - now <= 24 * 60 * 60_000L }
             val bedtime = SleepGoal.tonightsBedtime(s, alarm, now, zone)
             Text(SleepGoal.debtText(debt, s.goalMin, bedtime?.takeIf { it > now }, zone), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                when {
-                    bedtime == null -> "Set an alarm, or pick a bedtime under Change, to see when to be in bed tonight."
-                    s.manualBedtimeMin == null && alarm != null -> "Tonight: in bed by ${Format.clock(bedtime, zone)} for your ${Format.clock(alarm, zone)} alarm."
-                    else -> "Tonight: in bed by ${Format.clock(bedtime, zone)}."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            // After a short night, the same tip the morning notification gives.
+            // After a short night, the same tip the morning notification gives; it already says when to be in bed.
             val last = nights.lastOrNull()?.takeIf { it.wakeDate == today }
-            if (last != null) {
-                val usual = SleepPrompts.usualSleepMs(nights.filter { it.wakeDate < today }.takeLast(28).map { it.durationMs })
-                SleepGoal.shortNightSuggestion(last.durationMs, usual, s, alarm, zone)?.let { tip ->
-                    Spacer(Modifier.height(10.dp))
-                    Text(tip, style = MaterialTheme.typography.bodyMedium, color = hue)
-                }
+            val usual = SleepPrompts.usualSleepMs(nights.filter { it.wakeDate < today }.takeLast(28).map { it.durationMs })
+            val tip = last?.let { SleepGoal.shortNightSuggestion(it.durationMs, usual, s, alarm, zone) }
+            Spacer(Modifier.height(10.dp))
+            if (tip != null) {
+                Text(tip, style = MaterialTheme.typography.bodyMedium, color = hue)
+            } else {
+                Text(
+                    when {
+                        bedtime == null -> "Set an alarm, or pick a bedtime under Change, to see when to be in bed tonight."
+                        s.manualBedtimeMin == null && alarm != null -> "Tonight: in bed by ${Format.clock(bedtime, zone)} for your ${Format.clock(alarm, zone)} alarm."
+                        else -> "Tonight: in bed by ${Format.clock(bedtime, zone)}."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = onChange) { Text("Change goal and reminders") }
+            TextButton(onClick = onChange, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = hue)) { Text("Change goal and reminders") }
         }
     }
 }
