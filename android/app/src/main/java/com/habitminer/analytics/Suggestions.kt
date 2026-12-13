@@ -118,7 +118,12 @@ object Suggestions {
             kind = SuggestionKind.NOTIFICATION_SETTINGS,
             relevance = 0.4 + 0.5 * pattern.strength,
             title = "Quieter $app notifications?",
-            body = "$app's notifications often pull you into the app. You can turn off the ones you don't need.",
+            body =
+                if (pattern.kind == PatternKind.NOTIFICATION_NOISE) {
+                    "You clear most of $app's notifications without opening them. You can turn off the ones you don't need."
+                } else {
+                    "$app's notifications often pull you into the app. You can turn off the ones you don't need."
+                },
             doIt = "Open notification settings",
             packageName = pkg,
         )

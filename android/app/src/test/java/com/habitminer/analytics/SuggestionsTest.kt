@@ -349,4 +349,11 @@ class SuggestionsTest {
         )
         assertTrue(out.zipWithNext().all { (a, b) -> a.relevance >= b.relevance })
     }
+
+    @Test
+    fun noisyNotificationsGetTheirOwnLine() {
+        val p = pattern("pkg.bhim", "BHIM", PatternAction.APP_NOTIFICATIONS).copy(kind = PatternKind.NOTIFICATION_NOISE)
+        val s = Suggestions.possible(base(hour = 12, patterns = listOf(p))).kind(SuggestionKind.NOTIFICATION_SETTINGS)!!
+        assertEquals("You clear most of BHIM's notifications without opening them. You can turn off the ones you don't need.", s.body)
+    }
 }
