@@ -81,6 +81,11 @@ class SuggestionStore
         }
 
         /** Forgets what was learned; keeps the on/off switch. */
+        /** A one-off "time for bed" reminder you asked for from a suggestion, or null. */
+        fun remindAt(): Long? = prefs.getLong(KEY_REMIND_AT, -1L).takeIf { it > 0 }
+
+        fun setRemindAt(ms: Long?) = prefs.edit().putLong(KEY_REMIND_AT, ms ?: -1L).apply()
+
         fun reset() {
             val on = enabled()
             prefs.edit().clear().putBoolean(KEY_ENABLED, on).apply()
@@ -95,5 +100,6 @@ class SuggestionStore
             private const val KEY_P_WEEKEND = "pending_weekend"
             private const val KEY_P_AT = "pending_at"
             private const val KEY_P_PKG = "pending_pkg"
+            private const val KEY_REMIND_AT = "remind_at"
         }
     }

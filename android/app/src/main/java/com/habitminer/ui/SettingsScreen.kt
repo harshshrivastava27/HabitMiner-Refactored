@@ -620,14 +620,14 @@ fun SleepGoalSection(
                     onChange = { v -> onChange { it.copy(bedtimeMode = v) } },
                 )
             }
-            row {
-                ToggleRow(
-                    "Tip after a short night",
-                    "A suggestion the morning after a night under 6 hours",
-                    prefs.shortNightTip,
-                    onChange = { v -> onChange { it.copy(shortNightTip = v) } },
-                )
-            }
+        }
+        row {
+            ToggleRow(
+                "Tip after a short night",
+                "A suggestion the morning after a night under 6 hours",
+                prefs.shortNightTip,
+                onChange = { v -> onChange { it.copy(shortNightTip = v) } },
+            )
         }
     }
 }

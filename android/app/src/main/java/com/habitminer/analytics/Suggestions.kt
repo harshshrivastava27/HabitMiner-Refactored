@@ -40,6 +40,8 @@ data class Suggestion(
     val packageName: String? = null,
     val nightFromMinute: Int? = null,
     val weeknightsOnly: Boolean = false,
+    /** For SLEEP_EARLIER: when to remind ("Remind me at …"), epoch millis. */
+    val atMs: Long? = null,
 )
 
 /**
@@ -178,6 +180,7 @@ object Suggestions {
             title = "Go to bed a bit earlier tonight?",
             body = "You're $behind behind your $goal goal this week. Being in bed by $catchUpClock tonight would help you catch up.",
             doIt = "Remind me at $catchUpClock",
+            atMs = bed - debt.catchUpPerNightMs,
         )
     }
 }
