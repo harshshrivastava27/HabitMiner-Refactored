@@ -21,6 +21,7 @@ import com.habitminer.analytics.NapCandidate
 import com.habitminer.analytics.Nudge
 import com.habitminer.analytics.PeriodOption
 import com.habitminer.analytics.RoutineShift
+import com.habitminer.analytics.Suggestion
 import com.habitminer.repository.TodayInsight
 import com.habitminer.ui.MainActivity
 import java.time.ZoneId
@@ -54,8 +55,16 @@ object Notifier {
     const val ID_UPDATE = 2009
     const val ID_NOTIFICATION_ASK = 2010
     const val ID_MOOD = 2011
+    const val ID_BEDTIME = 2012
+    const val ID_SLEEP_TIP = 2013
+    const val ID_SUGGESTION = 2014
 
     const val EXTRA_OPEN = "open"
+    const val EXTRA_SUGGESTION_DO = "suggestion_do"
+    const val EXTRA_SUGGESTION_PKG = "suggestion_pkg"
+    const val EXTRA_SUGGESTION_FROM = "suggestion_from"
+    const val EXTRA_SUGGESTION_WEEKNIGHTS = "suggestion_weeknights"
+    const val EXTRA_SUGGESTION_AT = "suggestion_at"
     const val OPEN_CHECKIN = "checkin"
     const val OPEN_INSIGHTS = "insights"
     const val OPEN_DEVIATIONS = "deviations"
@@ -84,7 +93,7 @@ object Notifier {
                     description = "The evening note on unusual days and the Sunday Weekly Story. Silent."
                 },
                 NotificationChannel(CHANNEL_NUDGES, "Nudges and reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Late-night and long-stretch nudges, and the app-time reminders you set in Goals"
+                    description = "Late-night and long-stretch nudges, the app-time reminders you set in Goals, the bedtime reminder, sleep tips and suggestions"
                 },
                 NotificationChannel(CHANNEL_UPDATES, "App updates", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "When a new version of HabitMiner is out"
@@ -385,6 +394,74 @@ object Notifier {
                 .addAction(0, "Snooze 15 min", broadcast(context, 190, CheckInReceiver.ACTION_GOAL_SNOOZE, snoozeKey, "15"))
                 .addAction(0, "OK", broadcast(context, 191, CheckInReceiver.ACTION_GOAL_SNOOZE, snoozeKey, "0"))
         post(context, ID_GOAL, builder)
+    }
+
+    /** "Be in bed by 23:15 to get your 8h", a wind-down reminder before bedtime. */
+    fun postBedtimeReminder(
+        context: Context,
+        bedtimeMs: Long,
+        goalMin: Int,
+        bedtimeMode: Boolean,
+        zone: ZoneId,
+    ) {
+        val goal = Format.duration(goalMin * com.habitminer.analytics.TimeUtil.MINUTE)
+        val body =
+            "Time to start winding down. Be in bed by ${Format.clock(bedtimeMs, zone)} to get your $goal." +
+                (if (bedtimeMode) " Your Use less apps pause from then." else "")
+        val builder =
+            base(context, CHANNEL_NUDGES, "A reminder you set")
+                .setContentTitle("Bedtime soon")
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(openApp(context, 20, OPEN_SLEEP))
+                .setTimeoutAfter(60 * 60 * 1000L)
+        post(context, ID_BEDTIME, builder)
+    }
+
+    /** The morning tip after a short night; tapping opens Sleep. */
+    fun postShortNightTip(
+        context: Context,
+        text: String,
+    ) {
+        val builder =
+            base(context, CHANNEL_NUDGES, "A tip from HabitMiner")
+                .setContentTitle("After a short night")
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openApp(context, 21, OPEN_SLEEP))
+                .setTimeoutAfter(12 * 60 * 60 * 1000L)
+        post(context, ID_SLEEP_TIP, builder)
+    }
+
+    /**
+     * A smart suggestion with its action ("Do it" starts the action in the app, see MainActivity)
+     * and "Not now", which tells the learner you didn't want it.
+     */
+    fun postSuggestion(
+        context: Context,
+        s: Suggestion,
+    ) {
+        val doIt =
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_SUGGESTION_DO, s.kind.name)
+                s.packageName?.let { putExtra(EXTRA_SUGGESTION_PKG, it) }
+                s.nightFromMinute?.let { putExtra(EXTRA_SUGGESTION_FROM, it) }
+                putExtra(EXTRA_SUGGESTION_WEEKNIGHTS, s.weeknightsOnly)
+                s.atMs?.let { putExtra(EXTRA_SUGGESTION_AT, it) }
+            }
+        // An activity, not a broadcast: Android 12 and later don't start activities from receivers.
+        val doItPending = PendingIntent.getActivity(context, 23, doIt, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val builder =
+            base(context, CHANNEL_NUDGES, "A suggestion from HabitMiner")
+                .setContentTitle(s.title)
+                .setContentText(s.body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(s.body))
+                .setContentIntent(openApp(context, 22, "today"))
+                .setTimeoutAfter(6 * 60 * 60 * 1000L)
+                .addAction(0, s.doIt, doItPending)
+                .addAction(0, "Not now", broadcast(context, 232, CheckInReceiver.ACTION_SUGGESTION, s.kind.name, "dismiss"))
+        post(context, ID_SUGGESTION, builder)
     }
 
     fun cancel(
