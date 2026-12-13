@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,9 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenToday: () -> Unit = {},
     onOpenGoals: () -> Unit = {},
+    sleepGoal: com.habitminer.goals.SleepGoalPrefs = com.habitminer.goals.SleepGoalPrefs(),
+    onSleepGoal: ((com.habitminer.goals.SleepGoalPrefs) -> com.habitminer.goals.SleepGoalPrefs) -> Unit = {},
+    suggestions: com.habitminer.proactive.SuggestionStore? = null,
 ) {
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
@@ -219,6 +223,12 @@ fun SettingsScreen(
         item(key = "insights") { InsightsSection(state, viewModel) }
 
         item(key = "mindful") { MindfulSection(onOpenGoals = onOpenGoals) }
+
+        item(key = "sleep-goal") { SleepGoalSection(sleepGoal, onSleepGoal) }
+
+        if (suggestions != null) {
+            item(key = "smart-suggestions") { SmartSuggestionsSection(suggestions) }
+        }
 
         item(key = "places") { PlacesSection(state, viewModel) }
 
@@ -488,6 +498,175 @@ fun MindfulSection(onOpenGoals: () -> Unit) {
     }
     if (enabled && !serviceOn) {
         com.habitminer.ui.RestrictedSettingsGuide("the accessibility service", modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp))
+    }
+}
+
+/** The sleep goal: sleep debt on the Sleep tab, a bedtime, and the reminders that go with it. */
+@Composable
+fun SleepGoalSection(
+    prefs: com.habitminer.goals.SleepGoalPrefs,
+    onChange: ((com.habitminer.goals.SleepGoalPrefs) -> com.habitminer.goals.SleepGoalPrefs) -> Unit,
+) {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { tick++ }
+    val pauseOn = remember(tick) { com.habitminer.mindful.MindfulPause.serviceOn(context) }
+    var pickingBedtime by remember { mutableStateOf(false) }
+    val s = prefs.settings
+    if (pickingBedtime) {
+        com.habitminer.ui.design.TimeDialog(
+            title = "Usual bedtime",
+            initialMinute = s.manualBedtimeMin ?: (23 * 60),
+            onConfirm = { m ->
+                onChange { it.copy(settings = it.settings.copy(manualBedtimeMin = m)) }
+                pickingBedtime = false
+            },
+            onDismiss = { pickingBedtime = false },
+        )
+    }
+    val goals = listOf(420 to "7h", 450 to "7h 30m", 480 to "8h", 540 to "9h")
+    val leads = listOf(15, 30, 60)
+    SectionHeader(
+        "Sleep goal",
+        icon = Icons.Rounded.Bedtime,
+        iconColor = com.habitminer.ui.theme.LocalDataColors.current.sleepHue.start,
+        info =
+            "Pick how much sleep you want each night. HabitMiner works out how much you owe over the week and what time to be in bed " +
+                "for your alarm. Nothing is sent anywhere.",
+    )
+    RowGroup {
+        row {
+            ToggleRow(
+                "Sleep goal",
+                if (prefs.on) "Shows your sleep debt on the Sleep tab" else "Off",
+                prefs.on,
+                onChange = { v -> onChange { it.copy(on = v) } },
+            )
+        }
+        if (prefs.on) {
+            row {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("Goal", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(8.dp))
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        goals.forEachIndexed { i, (min, label) ->
+                            SegmentedButton(
+                                selected = s.goalMin == min,
+                                onClick = { onChange { it.copy(settings = it.settings.copy(goalMin = min)) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, goals.size),
+                            ) { Text(label) }
+                        }
+                    }
+                }
+            }
+            row {
+                ListRow(
+                    "Bedtime",
+                    supporting = s.manualBedtimeMin?.let { com.habitminer.analytics.Format.clockFromMinutes(it) } ?: "From your alarm",
+                    onClick = { pickingBedtime = true },
+                )
+            }
+            if (s.manualBedtimeMin != null) {
+                row {
+                    ListRow(
+                        "Use my alarm instead",
+                        supporting = "Work the bedtime out from the next alarm",
+                        onClick = { onChange { it.copy(settings = it.settings.copy(manualBedtimeMin = null)) } },
+                    )
+                }
+            }
+            row {
+                ToggleRow(
+                    "Bedtime reminder",
+                    "A reminder ${s.reminderLeadMin} min before bedtime",
+                    prefs.bedtimeReminder,
+                    onChange = { v -> onChange { it.copy(bedtimeReminder = v) } },
+                )
+            }
+            if (prefs.bedtimeReminder) {
+                row {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text("Remind me before", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.height(8.dp))
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            leads.forEachIndexed { i, lead ->
+                                SegmentedButton(
+                                    selected = s.reminderLeadMin == lead,
+                                    onClick = { onChange { it.copy(settings = it.settings.copy(reminderLeadMin = lead)) } },
+                                    shape = SegmentedButtonDefaults.itemShape(i, leads.size),
+                                ) { Text("$lead min") }
+                            }
+                        }
+                    }
+                }
+            }
+            row {
+                ToggleRow(
+                    "Weeknights only",
+                    "Only on nights before a weekday",
+                    s.weeknightsOnly,
+                    onChange = { v -> onChange { it.copy(settings = it.settings.copy(weeknightsOnly = v)) } },
+                )
+            }
+            row {
+                ToggleRow(
+                    "Bedtime mode",
+                    if (pauseOn) {
+                        "Your Use less apps get the mindful pause from bedtime until 05:00"
+                    } else {
+                        "Needs the mindful pause: turn it on above"
+                    },
+                    prefs.bedtimeMode,
+                    onChange = { v -> onChange { it.copy(bedtimeMode = v) } },
+                )
+            }
+            row {
+                ToggleRow(
+                    "Tip after a short night",
+                    "A suggestion the morning after a night under 6 hours",
+                    prefs.shortNightTip,
+                    onChange = { v -> onChange { it.copy(shortNightTip = v) } },
+                )
+            }
+        }
+    }
+}
+
+/** The learned suggestions: one small action at most a day, on or off, and a reset. */
+@Composable
+fun SmartSuggestionsSection(suggestions: com.habitminer.proactive.SuggestionStore) {
+    var on by remember { mutableStateOf(suggestions.enabled()) }
+    var cleared by remember { mutableStateOf(false) }
+    SectionHeader(
+        "Smart suggestions",
+        icon = Icons.Rounded.Lightbulb,
+        iconColor = com.habitminer.ui.theme.LocalDataColors.current.pickupsHue.start,
+        info =
+            "HabitMiner suggests one small action at most once a day, like pausing an app late at night. " +
+                "It learns which suggestions you find useful and when, from your answers. Everything stays on your phone.",
+    )
+    RowGroup {
+        row {
+            ToggleRow(
+                "Smart suggestions",
+                if (on) "On" else "Off",
+                on,
+                onChange = { v ->
+                    suggestions.setEnabled(v)
+                    on = v
+                },
+            )
+        }
+        row {
+            ListRow(
+                "Reset what it learned",
+                supporting = if (cleared) "Reset" else null,
+                onClick = {
+                    suggestions.reset()
+                    cleared = true
+                },
+            )
+        }
     }
 }
 

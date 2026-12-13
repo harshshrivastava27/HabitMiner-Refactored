@@ -133,8 +133,11 @@ fun TodayScreen(
     /** The daily phone-time target from Goals, which the screen-time ring closes at. */
     dailyTargetMinutes: Int? = null,
     now: Long = System.currentTimeMillis(),
+    /** The sleep goal: its bedtime mode needs the mindful pause too. */
+    sleepGoal: com.habitminer.goals.SleepGoalPrefs = com.habitminer.goals.SleepGoalPrefs(),
 ) {
     val zone = remember { ZoneId.systemDefault() }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val insights = state.insights
     val today = TimeUtil.dateOf(now, zone)
     // The insight you just answered: thanked for a few seconds, then put away for the day.
@@ -223,6 +226,20 @@ fun TodayScreen(
 
         state.recording.breakUntil?.takeIf { until -> state.recording.breakFrom?.let { !today.isBefore(it) } == true && !today.isAfter(until) }?.let { until ->
             item(key = "break") { BreakBanner(until, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp)) }
+        }
+        item(key = "pause-off") {
+            PauseOffBanner(
+                onFix = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+                bedtimeMode = sleepGoal.on && sleepGoal.bedtimeMode,
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
+            )
         }
         state.update?.let { update ->
             item(key = "update") {
