@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.habitminer.analytics.Confidence
 import com.habitminer.analytics.Format
 import com.habitminer.analytics.SleepCorrections
-import com.habitminer.analytics.SleepGoal
 import com.habitminer.analytics.SleepEstimate
 import com.habitminer.analytics.SleepSource
 import com.habitminer.analytics.TimeUtil
@@ -52,8 +51,6 @@ import com.habitminer.engine.HabitActions
 import com.habitminer.engine.HabitUiState
 import com.habitminer.goals.SleepGoalPrefs
 import com.habitminer.ui.NapQuestionCard
-import com.habitminer.ui.components.CardHeader
-import com.habitminer.ui.components.SurfaceCard
 import com.habitminer.ui.design.EmptyState
 import com.habitminer.ui.design.HeroDuration
 import com.habitminer.ui.design.ListRow
@@ -89,6 +86,8 @@ fun SleepScreen(
     sleepGoal: SleepGoalPrefs = SleepGoalPrefs(),
     /** The phone's next alarm, in millis, or null. */
     nextAlarm: () -> Long? = { null },
+    /** Changes the sleep goal (from the card's sheet). */
+    onSleepGoal: ((SleepGoalPrefs) -> SleepGoalPrefs) -> Unit = {},
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val insights = state.insights
@@ -198,6 +197,10 @@ fun SleepScreen(
                 onDismiss = { dayOpen = null },
             )
         }
+    }
+    var goalSheet by remember { mutableStateOf(false) }
+    if (goalSheet) {
+        SleepGoalSheet(sleepGoal, onSleepGoal, onDismiss = { goalSheet = false })
     }
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item(key = "title") { ScreenTitle("Sleep") }
@@ -340,31 +343,23 @@ fun SleepScreen(
             }
         }
 
-        if (sleepGoal.on) {
-            item(key = "sleep-goal-card") {
-                val goal = sleepGoal.settings
-                val debt = SleepGoal.debt(insights.sleepDays.map { it.date to it.nightMs }, goal.goalMin, today)
-                val bedtime = SleepGoal.tonightsBedtime(goal, nextAlarm(), now, zone)
-                Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
-                    SurfaceCard {
-                        CardHeader("Sleep goal", icon = Icons.Rounded.Bedtime, tint = LocalDataColors.current.sleepHue.start)
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            SleepGoal.debtText(debt, goal.goalMin, bedtime, zone),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    bedtime?.let {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Tonight: in bed by ${Format.clock(it, zone)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+        // The sleep goal: always here, so it can be set up from the Sleep tab.
+        item(key = "sleep-goal-card") {
+            SleepGoalCard(
+                prefs = sleepGoal,
+                nights = nights,
+                nightsByDay = insights.sleepDays.map { it.date to it.nightMs },
+                today = today,
+                now = now,
+                nextAlarm = nextAlarm(),
+                zone = zone,
+                onSetUp = {
+                    onSleepGoal { it.copy(on = true) }
+                    goalSheet = true
+                },
+                onChange = { goalSheet = true },
+                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp),
+            )
         }
 
         if (insights.sleepDays.isNotEmpty() || insights.lastNight != null) {

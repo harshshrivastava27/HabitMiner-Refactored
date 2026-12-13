@@ -354,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         viewModel,
                         sleepGoal = sleepGoal,
                         nextAlarm = { sleepGoalStore.nextAlarm(this@MainActivity) },
+                        onSleepGoal = { change -> sleepGoalStore.update(change) },
                     )
                 }
                 composable(Tab.GOALS.route) {

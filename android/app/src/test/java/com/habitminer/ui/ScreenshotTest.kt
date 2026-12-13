@@ -198,6 +198,17 @@ class ScreenshotTest {
     fun sleepLight() = shoot("09_sleep_light", dark = false) { SleepScreen(data.state, NoActions) }
 
     @Test
+    fun sleepGoal() =
+        shoot("39_sleep_goal", dark = false) {
+            SleepScreen(
+                data.state,
+                NoActions,
+                sleepGoal = com.habitminer.goals.SleepGoalPrefs(on = true),
+                nextAlarm = { data.state.insights!!.computedAt + 9 * com.habitminer.analytics.TimeUtil.HOUR },
+            )
+        }
+
+    @Test
     fun sleepDark() = shoot("10_sleep_dark", dark = true) { SleepScreen(data.state, NoActions) }
 
     @Test
