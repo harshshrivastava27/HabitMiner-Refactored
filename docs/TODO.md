@@ -2,6 +2,15 @@
 
 Ideas agreed for after the code freeze (the one-week pause test). Not built yet.
 
+## Done in 2.7
+
+- **Sleep suggestion notification** after a short night (`analytics/SleepGoal.kt` `shortNightSuggestion`, sent by `ProactiveEngine`, rules in `analytics/SleepPrompts.kt`).
+- **Sleep goal, bedtime reminder, bedtime mode and sleep debt** (`analytics/SleepGoal.kt`, `analytics/BedtimeMode.kt`, `goals/SleepGoalStore.kt`, Settings > Sleep goal, the Sleep tab card). Not done: a stronger block than the normal pause, and a second reminder at bedtime.
+- **Smart suggestions** that learn from your answers (`analytics/SuggestionLearner.kt`, `analytics/Suggestions.kt`, `proactive/SuggestionStore.kt`).
+- **Bugs fixed:** the stale short-night insight and its notification; the "Why this" text on sleep insights; the routine-change question blocked by the daily limit; "Try this week" repeating its headline; "Your week" cut from 9 slides to at most 6; the app name is now "HabitMiner"; a warning on Today when the mindful pause service is off (the 13 Dec export showed it had stopped after one day).
+
+Below: the original notes, kept for reference.
+
 ## Sleep suggestion notification
 
 After a short night, send a suggestion that says how much to sleep, not just how long you slept.

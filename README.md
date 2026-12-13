@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.3-purple.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-green.svg)](https://developer.android.com/)
-[![Version](https://img.shields.io/badge/Version-2.6-blue.svg)](#-whats-new-in-extended)
+[![Version](https://img.shields.io/badge/Version-2.7-blue.svg)](#-whats-new-in-extended)
 
 HabitMiner Extended is the next version of [HabitMiner](README_OLD.md). It installs as its own app (**HM Extended**, `com.habitminer.extended`) next to the original, can bring the original's history across, and adds a redesigned interface, better sleep and nap tracking, goals, a long list of accuracy fixes found by using it every day, shorter daily loops (2.1), and (in 2.2) **patterns**: what pulls you into your phone, what it costs you, and whether your changes are working.
 
@@ -18,6 +18,14 @@ Everything stays on the phone. There is no account and no server; data leaves th
 <p align="center">
   <img src="docs/screenshots/extended/overview.png" alt="HabitMiner Extended: Today, Sleep, Trends, Goals and Status" width="100%">
 </p>
+
+### New in 2.7: sleep goal and smart suggestions
+
+- **Sleep goal:** pick how much sleep you want (7 h to 9 h) and a bedtime, set by hand or worked out from your alarm. The Sleep tab shows your sleep debt for the week and how much more to sleep each night to catch up.
+- **Bedtime reminder and bedtime mode:** a wind-down reminder before bedtime, and an option to put all your Use less apps behind the mindful pause from bedtime until 05:00 (every night or weeknights only).
+- **Tip after a short night:** the morning after a night well under your usual (or under 6 h), one notification says how much to aim for tonight and when to be in bed for your alarm.
+- **Smart suggestions:** at most one small action a day, like "Pause YouTube after 23:00" or "Turn on a bedtime reminder", with **Do it** and **Not now**. An on-device learner (contextual Thompson sampling) learns which suggestions you accept and at what time of day. Ignoring one counts as half a no, two "Not now"s in a row rest it for 3 days, and nothing leaves the phone.
+- **Fixes:** today's sleep insight now waits until the night is settled and updates if the night is re-detected; sleep insights explain themselves properly; the routine-change question is no longer blocked by the daily limit; "Your week" is at most 6 slides and its button says the action; Today warns when Android has switched off the mindful pause service; the app is now just called HabitMiner.
 
 ### New in 2.6: stories, in plain words
 
