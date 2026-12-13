@@ -260,7 +260,7 @@ class ExportManager
 
         private fun readme(priv: Boolean): String =
             buildString {
-                appendLine("HabitMiner Extended export, schema version $SCHEMA_VERSION")
+                appendLine("HabitMiner export, schema version $SCHEMA_VERSION")
                 appendLine()
                 appendLine("Everything here was recorded on one phone. Times are Unix milliseconds (UTC) unless a column says otherwise.")
                 appendLine("Durations end in Ms (milliseconds) or Min (minutes). Empty cells mean not recorded or not available.")

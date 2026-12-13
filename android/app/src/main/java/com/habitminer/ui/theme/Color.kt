@@ -8,7 +8,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /*
- * HabitMiner Extended palette: neutral surfaces so colour means something, and one vivid hue
+ * HabitMiner palette: neutral surfaces so colour means something, and one vivid hue
  * per measure, used everywhere that measure appears (rings, numbers, bars, icons):
  *
  *   screen time  hot pink-red     pickups  lime        phone-free  cyan

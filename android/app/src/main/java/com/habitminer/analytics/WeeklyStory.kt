@@ -20,6 +20,8 @@ data class StoryCard(
     val pattern: Pattern? = null,
     /** One thing to try, if there is one. */
     val tip: String? = null,
+    /** For "Try this week": the short button text, the action itself (never the headline). */
+    val buttonLabel: String? = null,
 ) {
     enum class Kind { WEEK, PHONE_FREE, ROUTINE, CHANGE, SLEEP, MILESTONES, PATTERN, GOALS, EXPERIMENT }
 }
@@ -40,6 +42,21 @@ data class WeeklyStory(
 object WeeklyStoryBuilder {
     private const val IMPACT_DAYS = PatternFinder.IMPACT_MIN_DAYS
 
+    /** A story has at most this many slides. */
+    const val MAX_SLIDES = 6
+
+    /**
+     * Builds the story, then keeps at most [MAX_SLIDES] slides. When there are more, slides are
+     * dropped from the end of this priority order (1 is kept longest):
+     * 1. Your week (the summary, total and change)
+     * 2. Sleep
+     * 3. Biggest change (by app)
+     * 4. Your strongest pattern
+     * 5. Is it working? (use-less goals)
+     * 6. Try this week (or One small experiment when there is no lever)
+     * Anything else (your longest break, a routine, milestones) comes after these and is dropped first.
+     * The kept slides keep their natural order: summary first, Try this week last.
+     */
     fun build(
         sessions: List<UsageSession>,
         unlocks: List<Long>,
@@ -233,8 +250,27 @@ object WeeklyStoryBuilder {
             generateSequence(start) { it.plusDays(1) }.take(35).map { d ->
                 d to (if (d.isAfter(today)) null else byDay[d]?.sumOf { it.durationMs } ?: if (d.isBefore(sessions.minOfOrNull { TimeUtil.dateOf(it.start, zone) } ?: today)) null else 0L)
             }.toList()
-        return WeeklyStory(from, to, cards, month)
+        // Cap the story: keep the highest-priority slides, then restore the natural order.
+        val kept =
+            cards.withIndex()
+                .sortedBy { slotRank(it.value) }
+                .take(MAX_SLIDES)
+                .sortedBy { it.index }
+                .map { it.value }
+        return WeeklyStory(from, to, kept, month)
     }
+
+    /** Priority of a slide when the story is capped; lower is kept first. See [build]. */
+    private fun slotRank(c: StoryCard): Int =
+        when (c.kind) {
+            StoryCard.Kind.WEEK -> 1
+            StoryCard.Kind.SLEEP -> 2
+            StoryCard.Kind.CHANGE -> 3
+            StoryCard.Kind.PATTERN -> 4
+            StoryCard.Kind.GOALS -> 5
+            StoryCard.Kind.EXPERIMENT -> 6
+            else -> 7
+        }
 
     /**
      * The one pattern most worth acting on this week, if any isn't acted on yet: late weekday
@@ -257,12 +293,21 @@ object WeeklyStoryBuilder {
                 }
             }
         val p = open.minByOrNull { order.indexOf(it.kind).let { i -> if (i < 0) order.size else i } } ?: return null
+        val nightClock = Format.clockFromMinutes(p.nightFromMinute ?: 23 * 60)
         val headline =
             when (p.action) {
-                PatternAction.PAUSE_APPS_AT_NIGHT -> "Pause ${PatternFinder.appNames(p.apps)} after ${Format.clockFromMinutes(p.nightFromMinute ?: 23 * 60)} on weeknights"
-                PatternAction.PAUSE_APP_AT_NIGHT -> "Pause ${p.appName} after ${Format.clockFromMinutes(p.nightFromMinute ?: 23 * 60)}"
+                PatternAction.PAUSE_APPS_AT_NIGHT -> "Pause ${PatternFinder.appNames(p.apps)} after $nightClock on weeknights"
+                PatternAction.PAUSE_APP_AT_NIGHT -> "Pause ${p.appName} after $nightClock"
                 PatternAction.APP_NOTIFICATIONS -> "Quieter ${p.appName} notifications"
                 else -> "A pause before ${p.appName}"
+            }
+        // The button says the action in short words, so it never repeats the headline.
+        val buttonLabel =
+            when (p.action) {
+                PatternAction.PAUSE_APPS_AT_NIGHT -> "Pause after $nightClock on weeknights"
+                PatternAction.PAUSE_APP_AT_NIGHT -> "Pause after $nightClock"
+                PatternAction.APP_NOTIFICATIONS -> "Open ${p.appName}'s notification settings"
+                else -> "Pause before ${p.appName}"
             }
         val e = Explainer.explain(p)
         return StoryCard(
@@ -276,6 +321,7 @@ object WeeklyStoryBuilder {
                     "Try it for 7 days; next Sunday's Story shows whether it worked."
                 },
             pattern = p,
+            buttonLabel = buttonLabel,
         )
     }
 

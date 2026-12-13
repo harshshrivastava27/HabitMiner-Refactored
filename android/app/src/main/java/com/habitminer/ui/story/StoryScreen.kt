@@ -157,7 +157,7 @@ private fun StoryCardView(card: StoryCard) {
             Spacer(Modifier.height(12.dp))
             Text("Try this: $it", style = MaterialTheme.typography.bodyLarge, color = onColor)
         }
-        card.pattern?.let { p -> TryButton(p, onColor) }
+        card.pattern?.let { p -> TryButton(p, card.buttonLabel, onColor) }
         if (card.bars.isNotEmpty()) {
             Spacer(Modifier.weight(1f, fill = false))
             Spacer(Modifier.height(20.dp))
@@ -255,6 +255,7 @@ private fun MonthHeatmap(story: WeeklyStory) {
 @Composable
 private fun TryButton(
     p: com.habitminer.analytics.Pattern,
+    label: String?,
     onColor: androidx.compose.ui.graphics.Color,
 ) {
     val guards = com.habitminer.ui.design.LocalAppGuards.current ?: return
@@ -280,5 +281,5 @@ private fun TryButton(
             started = true
         },
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = onColor, contentColor = androidx.compose.ui.graphics.Color(0xFF151518)),
-    ) { Text(if (step.pauses.isEmpty()) step.label else "Try it for 7 days") }
+    ) { Text(label ?: if (step.pauses.isEmpty()) step.label else "Try it for 7 days") }
 }

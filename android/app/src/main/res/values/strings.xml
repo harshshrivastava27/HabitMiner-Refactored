@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">HabitMiner Extended</string>
+    <string name="app_name">HabitMiner</string>
     <!-- Shorter name under the launcher icon; the full name gets cut off on most home screens. -->
     <string name="launcher_label">HM Extended</string>
     <string name="import_label">Import into HM Extended</string>
