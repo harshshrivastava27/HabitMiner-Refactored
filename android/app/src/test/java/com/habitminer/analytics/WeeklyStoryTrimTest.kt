@@ -145,4 +145,11 @@ class WeeklyStoryTrimTest {
         assertEquals("Pause after 23:00", button)
         assertNotEquals(lever.headline, button)
     }
+
+    @Test
+    fun `the story slides on Today carry the same button text`() {
+        val slide = Explainer.week(fullStory()).last()
+        assertEquals("Pause after 23:00", slide.buttonLabel)
+        assertNotEquals(slide.headline, slide.buttonLabel)
+    }
 }

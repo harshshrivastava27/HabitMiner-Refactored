@@ -275,7 +275,10 @@ private fun StoryAction(
                     tapped = step.pauses.isNotEmpty()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF151518)),
-            ) { Text(step.label) }
+            ) {
+                // The action in short words, never a repeat of the headline above it.
+                Text(slide.buttonLabel ?: step.label.takeIf { it != slide.headline } ?: "Set it up")
+            }
     }
 }
 

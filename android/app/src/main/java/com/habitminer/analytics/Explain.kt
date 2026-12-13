@@ -23,6 +23,8 @@ data class StorySlide(
     val tone: StoryTone = StoryTone.CALM,
     /** The numbers behind it, for anyone who wants them. */
     val numbers: String? = null,
+    /** The button's text when it should differ from the pattern's own label (Try this week). */
+    val buttonLabel: String? = null,
 )
 
 /**
@@ -278,6 +280,7 @@ object Explainer {
                 meaning = c.body,
                 tip = c.tip,
                 pattern = c.pattern,
+                buttonLabel = c.buttonLabel,
                 tone =
                     when (c.kind) {
                         StoryCard.Kind.WEEK, StoryCard.Kind.CHANGE -> StoryTone.SCREEN
