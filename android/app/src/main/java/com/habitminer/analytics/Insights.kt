@@ -77,16 +77,16 @@ object InsightEngine {
         val out = mutableListOf<Insight>()
 
         // 1. Differences from your usual days, today so far and yesterday.
-        report.days.filter { (it.date == today || it.date == yesterday) && it.explainedBy == null && it.score >= MIN_EFFECT && covered(it.date) }
+        // A night is only compared once it has settled, so a short night isn't shown before it's over.
+        fun sleepSettled(date: LocalDate): Boolean {
+            val wake = nights.firstOrNull { it.wakeDate == date }?.wakeTime ?: return false
+            return InsightRules.sleepSettled(wake, now)
+        }
+        report.days
+            .filter { (it.date == today || it.date == yesterday) && it.explainedBy == null && it.score >= MIN_EFFECT && covered(it.date) }
+            .filter { familyOf(it.kind) != InsightFamily.SLEEP || sleepSettled(it.date) }
             .forEach { d ->
-                val family =
-                    when (d.kind) {
-                        DeviationKind.LESS_USE, DeviationKind.MORE_USE -> InsightFamily.SCREEN_TIME
-                        DeviationKind.LATE_NIGHT -> InsightFamily.LATE_NIGHT
-                        DeviationKind.APP_DROP, DeviationKind.APP_SPIKE, DeviationKind.APP_NEW -> InsightFamily.APPS
-                        DeviationKind.MORE_UNLOCKS, DeviationKind.FEWER_UNLOCKS -> InsightFamily.UNLOCKS
-                        else -> InsightFamily.SLEEP
-                    }
+                val family = familyOf(d.kind)
                 val day = if (d.date == today) "Today" else "Yesterday"
                 out +=
                     Insight(
@@ -95,8 +95,7 @@ object InsightEngine {
                         date = d.date,
                         title = if (d.date == today) d.title else "$day: ${d.title.replaceFirstChar { it.lowercase() }}",
                         body = d.detail,
-                        why = "Compared with your usual ${if (TimeUtil.isWeekend(d.date)) "weekend days" else "weekdays"} over the last four weeks" +
-                            if (d.partialDay) ", up to this time of day." else ".",
+                        why = whyFor(family, d),
                         effect = d.score,
                         open = if (family == InsightFamily.SLEEP) "sleep" else "changes",
                     )
@@ -158,6 +157,27 @@ object InsightEngine {
         }
         return out.sortedByDescending { it.effect }
     }
+
+    private fun familyOf(kind: DeviationKind): InsightFamily =
+        when (kind) {
+            DeviationKind.LESS_USE, DeviationKind.MORE_USE -> InsightFamily.SCREEN_TIME
+            DeviationKind.LATE_NIGHT -> InsightFamily.LATE_NIGHT
+            DeviationKind.APP_DROP, DeviationKind.APP_SPIKE, DeviationKind.APP_NEW -> InsightFamily.APPS
+            DeviationKind.MORE_UNLOCKS, DeviationKind.FEWER_UNLOCKS -> InsightFamily.UNLOCKS
+            else -> InsightFamily.SLEEP
+        }
+
+    /** What a deviation was compared with, shown as "Why". */
+    internal fun whyFor(
+        family: InsightFamily,
+        d: DayDeviation,
+    ): String {
+        if (family == InsightFamily.SLEEP) return SLEEP_WHY
+        val usual = if (TimeUtil.isWeekend(d.date)) "weekend days" else "weekdays"
+        return "Compared with your usual $usual over the last four weeks" + if (d.partialDay) ", up to this time of day." else "."
+    }
+
+    private const val SLEEP_WHY = "Compared with your nights over the last four weeks."
 
     private fun records(
         sessions: List<UsageSession>,

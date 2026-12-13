@@ -29,9 +29,11 @@ data class Nudge(
  *   at most one per 2 hours.
  * - "Were you asleep?" is asked once per likely or long nap, within 4 hours of picking the
  *   phone up, outside the daily limit.
- * - "What's different?" is asked at most once a day while an unexplained routine change lasts.
+ * - "What's different?" is asked at most once a day while an unexplained routine change lasts,
+ *   between 09:00 and 22:00, and at least 30 minutes after any other prompt. It doesn't count
+ *   against the daily limit, like "Were you asleep?".
  * - The evening summary goes out once, between 21:00 and 23:00, on days with something notable.
- * All of these share the daily limit with check-ins and nudges.
+ * The other prompts (check-ins, nudges, the evening summary, insights) share the daily limit.
  */
 object PromptPolicy {
     const val MAX_PROMPTS_PER_DAY = 3
@@ -163,9 +165,8 @@ object PromptPolicy {
         if (!enabled || !screenOn || shift == null || shift.label != null || shift.key in answered) return false
         if (TimeUtil.hourOf(now, zone) !in 9 until 22) return false
         if (sent.any { it.kind == PromptKind.PERIOD && now - it.time < TimeUtil.DAY }) return false
-        val today = promptsToday(sent, now, zone)
-        if (today.size >= MAX_PROMPTS_PER_DAY) return false
-        return today.none { now - it.time < 30 * TimeUtil.MINUTE }
+        // No daily limit here (see the class notes), but never close to another prompt.
+        return sent.none { it.kind != PromptKind.DIGEST && now - it.time < 30 * TimeUtil.MINUTE }
     }
 
     fun canSendDeviationSummary(

@@ -7,6 +7,7 @@ import com.habitminer.analytics.InsightFamily
 import com.habitminer.analytics.InsightFrequency
 import com.habitminer.analytics.InsightHistory
 import com.habitminer.analytics.InsightPicker
+import com.habitminer.analytics.InsightRules
 import com.habitminer.analytics.QuietHours
 import com.habitminer.data.InsightLogDao
 import com.habitminer.data.InsightLogEntity
@@ -106,7 +107,18 @@ class InsightRepository
                 if (s.frequency == InsightFrequency.OFF) return@withLock null
                 dao.forDate(today.toString())?.let { row ->
                     val family = InsightFamily.of(row.family) ?: return@withLock null
-                    return@withLock if (family in s.enabled) row.toToday(family, today) else null
+                    if (family !in s.enabled) return@withLock null
+                    if (family != InsightFamily.SLEEP) return@withLock row.toToday(family, today)
+                    // A sleep insight can change as the night is re-detected: refresh it, or drop it.
+                    return@withLock when (val decision = InsightRules.refreshSaved(row.key, row.title, row.body, true, candidates)) {
+                        InsightRules.Decision.Keep -> row.toToday(family, today)
+                        InsightRules.Decision.Drop -> null
+                        is InsightRules.Decision.Replace -> {
+                            val fresh = decision.insight
+                            dao.updateText(row.id, fresh.title, fresh.body, fresh.why)
+                            row.copy(title = fresh.title, body = fresh.body, why = fresh.why).toToday(family, today)
+                        }
+                    }
                 }
                 val history =
                     dao.since(today.minusDays(60).toString()).mapNotNull { r ->
