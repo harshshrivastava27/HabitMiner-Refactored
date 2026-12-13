@@ -3,7 +3,10 @@ package com.habitminer.mindful
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
+import com.habitminer.analytics.BedtimeMode
+import com.habitminer.analytics.SleepGoal
 import com.habitminer.goals.GoalsStore
+import com.habitminer.goals.SleepGoalStore
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -16,6 +19,8 @@ import javax.inject.Inject
 class MindfulPauseService : AccessibilityService() {
     @Inject lateinit var goalsStore: GoalsStore
 
+    @Inject lateinit var sleepGoalStore: SleepGoalStore
+
     private var foreground: String? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -27,11 +32,16 @@ class MindfulPauseService : AccessibilityService() {
         foreground = pkg
         if (pkg == previous) return
         val goals = goalsStore.goals.value
-        if (!MindfulPause.enabled(this) || pkg !in goals.useLess) return
-        // Paused only at night for this app: from its start minute until 05:00.
-        goals.pauseFrom[pkg]?.let { from ->
-            val now = java.time.LocalDateTime.now()
-            if (!com.habitminer.analytics.NightWindow.contains(now.hour * 60 + now.minute, from, now.dayOfWeek, pkg in goals.weeknightsOnly)) return
+        if (pkg !in goals.useLess) return
+        // Bedtime mode pauses every use-less app from bedtime to 05:00, even with the pause
+        // switched off. Otherwise an app with a night window is paused only inside it.
+        val bedtime = bedtimeModeNow()
+        if (!bedtime && !MindfulPause.enabled(this)) return
+        if (!bedtime) {
+            goals.pauseFrom[pkg]?.let { from ->
+                val now = java.time.LocalDateTime.now()
+                if (!com.habitminer.analytics.NightWindow.contains(now.hour * 60 + now.minute, from, now.dayOfWeek, pkg in goals.weeknightsOnly)) return
+            }
         }
         val allowedAt = allowed[pkg] ?: 0L
         if (System.currentTimeMillis() - allowedAt < MindfulPause.GRACE_MS) return
@@ -43,6 +53,21 @@ class MindfulPauseService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    /**
+     * True when the sleep goal's bedtime mode is on and it is bedtime now. Checks tonight's bedtime
+     * and last night's, so the time after midnight counts as the night before.
+     */
+    private fun bedtimeModeNow(): Boolean {
+        val sleep = sleepGoalStore.state.value
+        if (!sleep.on || !sleep.bedtimeMode) return false
+        val now = System.currentTimeMillis()
+        val zone = java.time.ZoneId.systemDefault()
+        val alarm = sleepGoalStore.nextAlarm(this)
+        val weeknights = sleep.settings.weeknightsOnly
+        return BedtimeMode.active(SleepGoal.tonightsBedtime(sleep.settings, alarm, now, zone), now, zone, weeknights) ||
+            BedtimeMode.active(SleepGoal.tonightsBedtime(sleep.settings, alarm, now - com.habitminer.analytics.TimeUtil.DAY, zone), now, zone, weeknights)
+    }
 
     companion object {
         private val IGNORED = setOf("com.android.systemui", "android", "com.google.android.permissioncontroller")

@@ -290,6 +290,31 @@ fun BreakBanner(
     )
 }
 
+/**
+ * A quiet line when the mindful pause is meant to be on but Android has switched off its
+ * accessibility service. Tapping opens the accessibility settings.
+ */
+@Composable
+fun PauseOffBanner(
+    onFix: () -> Unit,
+    /** Bedtime mode (Sleep goal) also needs the pause, so it counts as wanted too. */
+    bedtimeMode: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { tick++ }
+    val wanted = remember(tick, bedtimeMode) { bedtimeMode || com.habitminer.mindful.MindfulPause.enabled(context) }
+    val serviceOn = remember(tick) { com.habitminer.mindful.MindfulPause.serviceOn(context) }
+    if (!wanted || serviceOn) return
+    Text(
+        "The mindful pause is off: Android turned off its service. Tap to turn it back on.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.clickable(onClick = onFix),
+    )
+}
+
 /** A new version is out: what's new, with download then install. Calm: no urgency, can be skipped. */
 @Composable
 fun UpdatePanel(

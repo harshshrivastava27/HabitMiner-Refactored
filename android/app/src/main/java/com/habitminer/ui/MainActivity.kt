@@ -51,6 +51,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.habitminer.engine.HabitViewModel
 import com.habitminer.goals.GoalsStore
+import com.habitminer.goals.SleepGoalStore
+import com.habitminer.proactive.SuggestionStore
 import com.habitminer.ui.goals.GoalsScreen
 import com.habitminer.ui.sleep.SleepScreen
 import com.habitminer.ui.status.StatusNavigation
@@ -111,6 +113,10 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var goalsStore: GoalsStore
 
+    @Inject lateinit var sleepGoalStore: SleepGoalStore
+
+    @Inject lateinit var suggestionStore: SuggestionStore
+
     @Inject lateinit var widgetUpdater: com.habitminer.widget.WidgetUpdater
 
     /** Where a notification or a shared file asked us to go. */
@@ -150,6 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun App(appearance: Appearance) {
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val goals by goalsStore.goals.collectAsStateWithLifecycle()
+        val sleepGoal by sleepGoalStore.state.collectAsStateWithLifecycle()
         val nav = rememberNavController()
         val entry by nav.currentBackStackEntryAsState()
         val route = entry?.destination?.route ?: Tab.TODAY.route
@@ -312,6 +319,7 @@ class MainActivity : ComponentActivity() {
                         },
                         intention = goals.intentionFor(java.time.LocalDate.now()),
                         dailyTargetMinutes = goals.dailyTargetMinutes,
+                        sleepGoal = sleepGoal,
                     )
                 }
                 composable(
@@ -334,7 +342,14 @@ class MainActivity : ComponentActivity() {
                         onOpenSleep = { nav.goTab(Tab.SLEEP.route) },
                     )
                 }
-                composable(Tab.SLEEP.route) { SleepScreen(state, viewModel) }
+                composable(Tab.SLEEP.route) {
+                    SleepScreen(
+                        state,
+                        viewModel,
+                        sleepGoal = sleepGoal,
+                        nextAlarm = { sleepGoalStore.nextAlarm(this@MainActivity) },
+                    )
+                }
                 composable(Tab.GOALS.route) {
                     GoalsScreen(
                         goals = goals,
@@ -373,6 +388,9 @@ class MainActivity : ComponentActivity() {
                         onBack = { nav.popBackStack() },
                         onOpenToday = { nav.goTab(Tab.TODAY.route) },
                         onOpenGoals = { nav.goTab(Tab.GOALS.route) },
+                        sleepGoal = sleepGoal,
+                        onSleepGoal = { change -> sleepGoalStore.update(change) },
+                        suggestions = suggestionStore,
                     )
                 }
                 composable(ROUTE_APP, arguments = listOf(navArgument(AppDetailViewModel.ARG_PACKAGE) { type = NavType.StringType })) {
