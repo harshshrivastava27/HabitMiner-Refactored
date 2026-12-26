@@ -121,6 +121,24 @@ jobs:
               print(f"::notice title=Room schema {path.split('/')[-1]}::{msg}")
           EOF
 
+      # A GitHub release for each new version, so an app like Obtainium can offer the update
+      # on the phone. A rebuild of a version that is already released changes nothing.
+      - name: Release new version
+        if: github.event_name == 'push' && github.ref_name == 'habitminer-extended'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VNAME=$(grep -oP '\?: "\K[0-9]+\.[0-9]+\.[0-9]+(?=")' app/build.gradle | head -1)
+          test -n "$VNAME"
+          if gh release view "v$VNAME" > /dev/null 2>&1; then
+            echo "v$VNAME is already released"
+            exit 0
+          fi
+          APK="$RUNNER_TEMP/HabitMiner-$VNAME.apk"
+          cp app/build/outputs/apk/release/*.apk "$APK"
+          gh release create "v$VNAME" "$APK" --target "$GITHUB_SHA" --latest \
+            --title "HabitMiner $VNAME" --notes "$(git log -1 --pretty=%s)"
+
       # Publish the screenshots and the debug APK to a separate branch so they can be
       # reviewed and downloaded without opening the Actions artifacts.
       # Pull requests from forks get a read-only token, so publishing is skipped there
