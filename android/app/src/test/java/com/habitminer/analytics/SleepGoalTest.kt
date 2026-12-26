@@ -87,13 +87,13 @@ class SleepGoalTest {
         )
         val d = SleepGoal.debt(nights, 480, date(12, 13))
         // Net 30 + 120 - 60 + 0 = 90 min over 4 nights; 90 / 7 = 12.9 min, rounded up to 15 min.
-        assertEquals(SleepGoal.Debt(4, 90 * min, 90 * min / 4, 15 * min), d)
+        assertEquals(SleepGoal.Debt(4, 90 * min, 90 * min / 4, 15 * min, 27_450_000), d)
     }
 
     @Test
     fun allSurplusMeansNoDebt() {
         val nights = listOf(date(12, 13) to 600 * min, date(12, 12) to 540 * min)
-        assertEquals(SleepGoal.Debt(2, 0, 0, 0), SleepGoal.debt(nights, 480, date(12, 13)))
+        assertEquals(SleepGoal.Debt(2, 0, 0, 0, 34_200_000), SleepGoal.debt(nights, 480, date(12, 13)))
     }
 
     @Test
@@ -104,20 +104,20 @@ class SleepGoalTest {
     @Test
     fun catchUpRoundsUpToFiveMinutes() {
         // 200 min / 7 = 28.57 min -> 30 min.
-        assertEquals(SleepGoal.Debt(1, 200 * min, 200 * min, 30 * min),
+        assertEquals(SleepGoal.Debt(1, 200 * min, 200 * min, 30 * min, 16_800_000),
             SleepGoal.debt(listOf(date(12, 13) to 280 * min), 480, date(12, 13)))
         // 35 min / 7 = 5 min exactly -> 5 min.
-        assertEquals(SleepGoal.Debt(1, 35 * min, 35 * min, 5 * min),
+        assertEquals(SleepGoal.Debt(1, 35 * min, 35 * min, 5 * min, 26_700_000),
             SleepGoal.debt(listOf(date(12, 13) to 445 * min), 480, date(12, 13)))
         // 36 min / 7 = 5.14 min -> 10 min.
-        assertEquals(SleepGoal.Debt(1, 36 * min, 36 * min, 10 * min),
+        assertEquals(SleepGoal.Debt(1, 36 * min, 36 * min, 10 * min, 26_640_000),
             SleepGoal.debt(listOf(date(12, 13) to 444 * min), 480, date(12, 13)))
     }
 
     @Test
     fun catchUpIsCappedAtSixtyMinutes() {
         // 479 min / 7 = 68 min, capped at 60.
-        assertEquals(SleepGoal.Debt(1, 479 * min, 479 * min, 60 * min),
+        assertEquals(SleepGoal.Debt(1, 479 * min, 479 * min, 60 * min, 60_000),
             SleepGoal.debt(listOf(date(12, 13) to 1 * min), 480, date(12, 13)))
     }
 
@@ -208,8 +208,21 @@ class SleepGoalTest {
 
     @Test
     fun debtTextOnTrack() {
-        assertEquals("You're on track with your 8h goal this week.",
-            SleepGoal.debtText(SleepGoal.Debt(4, 0, 0, 0), 480, null, zone))
+        assertEquals("Well done, you're meeting your 8h goal: 8h 33m a day on average this week. Keep it up.",
+            SleepGoal.debtText(SleepGoal.Debt(7, 0, 0, 0, 513 * min), 480, null, zone))
+    }
+
+    @Test
+    fun napsCountTowardsTheGoal() {
+        // Night minutes and nap minutes of a real week: short on nights alone, over goal with naps.
+        val nights = listOf(381L, 385, 500, 401, 397, 585, 470)
+        val naps = listOf(0L, 299, 130, 0, 0, 46, 0)
+        val today = date(12, 26)
+        val days = nights.indices.map { today.minusDays(6L - it) to (nights[it] + naps[it]) * min }
+        val d = SleepGoal.debt(days, 480, today)
+        assertEquals(0L, d.debtMs)
+        assertEquals(7, d.nights)
+        assertEquals((nights.sum() + naps.sum()) * min / 7, d.avgSleptMs)
     }
 
     @Test

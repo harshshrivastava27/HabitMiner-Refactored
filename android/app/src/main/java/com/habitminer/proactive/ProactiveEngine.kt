@@ -314,7 +314,7 @@ class ProactiveEngine
                 sleepGoalOn = sleep.on,
                 bedtimeReminderOn = sleep.bedtimeReminder,
                 shortNightsThisWeek = analysis.sleepDays.count { it.nightMs > 0 && it.nightMs < 6 * TimeUtil.HOUR },
-                debt = if (sleep.on) SleepGoal.debt(analysis.sleepDays.map { it.date to it.nightMs }, sleep.settings.goalMin, today) else null,
+                debt = if (sleep.on) SleepGoal.debt(analysis.sleepDays.filter { it.nightMs > 0 }.map { it.date to it.totalMs }, sleep.settings.goalMin, today) else null,
                 goalMin = sleep.settings.goalMin,
                 tonightBedtimeMs = tonightBed,
             )

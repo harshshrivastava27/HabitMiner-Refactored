@@ -69,6 +69,8 @@ object SleepGoal {
         val avgShortfallMs: Long,
         /** Extra sleep per night to catch up over a week, rounded up to 5 min and capped at 60 min. */
         val catchUpPerNightMs: Long,
+        /** Average sleep per counted day, naps included. */
+        val avgSleptMs: Long = 0L,
     )
 
     /** The time to be asleep by if you wake at [alarmMs] after [goalMin] minutes of sleep. */
@@ -138,7 +140,8 @@ object SleepGoal {
         val count = counted.size
         val avg = if (count == 0) 0L else debtMs / count
         val catchUp = if (debtMs == 0L) 0L else roundUpCatchUp(debtMs)
-        return Debt(count, debtMs, avg, catchUp)
+        val avgSlept = if (count == 0) 0L else counted.sumOf { it.second } / count
+        return Debt(count, debtMs, avg, catchUp, avgSlept)
     }
 
     /** [debtMs] / 7, rounded up to a multiple of 5 minutes, capped at 60 minutes. */
@@ -196,7 +199,9 @@ object SleepGoal {
     ): String {
         val goal = Format.duration(goalMin * TimeUtil.MINUTE)
         if (d.nights == 0) return "Not enough nights yet to compare with your $goal goal."
-        if (d.debtMs == 0L) return "You're on track with your $goal goal this week."
+        if (d.debtMs == 0L) {
+            return "Well done, you're meeting your $goal goal: ${Format.duration(d.avgSleptMs)} a day on average this week. Keep it up."
+        }
         val tail =
             bedtimeMs?.let { bed ->
                 ": aim to be asleep by ${Format.clock(bed - d.catchUpPerNightMs, zone)}."

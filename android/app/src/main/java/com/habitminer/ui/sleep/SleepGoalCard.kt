@@ -73,6 +73,17 @@ internal fun SleepGoalCard(
             val tip = last?.let { SleepGoal.shortNightSuggestion(it.durationMs, usual, s, alarm, zone) }
             val debtBedtime = bedtime?.takeIf { it > now && tip == null }
             Text(SleepGoal.debtText(debt, s.goalMin, debtBedtime, zone), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            // Meeting the goal only thanks to naps: say so, without taking the praise back.
+            val nightLengths = nights.filter { it.wakeDate > today.minusDays(7) && it.wakeDate <= today }.map { it.durationMs }
+            val avgNight = if (nightLengths.isEmpty()) 0L else nightLengths.sum() / nightLengths.size
+            if (debt.debtMs == 0L && avgNight > 0 && avgNight < s.goalMin * 60_000L) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Nights alone average ${Format.duration(avgNight)}; naps make up the rest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(10.dp))
             if (tip != null) {
                 Text(tip, style = MaterialTheme.typography.bodyMedium, color = hue)

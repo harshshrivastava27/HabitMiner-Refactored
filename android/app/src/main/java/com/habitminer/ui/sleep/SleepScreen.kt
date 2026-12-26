@@ -348,7 +348,7 @@ fun SleepScreen(
             SleepGoalCard(
                 prefs = sleepGoal,
                 nights = nights,
-                nightsByDay = insights.sleepDays.map { it.date to it.nightMs },
+                nightsByDay = insights.sleepDays.filter { it.nightMs > 0 }.map { it.date to it.totalMs },
                 today = today,
                 now = now,
                 nextAlarm = nextAlarm(),
